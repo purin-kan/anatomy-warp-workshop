@@ -17,7 +17,7 @@ def _images(per_class=2):
         for r in [r for r in rows if r["class"] == c][:per_class]:
             yield r["stem"], *load_image(os.path.join(HERE, "data"), r["stem"])[1:]
 
-
+// セーブ
 def _save(fig, name):
     out = os.path.join(HERE, "results", name)
     os.makedirs(os.path.dirname(out), exist_ok=True)
