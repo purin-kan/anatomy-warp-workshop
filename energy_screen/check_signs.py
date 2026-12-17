@@ -11,7 +11,7 @@ Options:
     --name my_test         folder name inside results/
 
 The signs are in READING.md (Dhakal 2025), except sharpness, which is an extra measure.
-Each one is measured before and after the warp:
+Each one is measured before and after the warp (pictures in sign_measures.png):
 
     shape       outline  how far the outline is from a smooth oval (0 = a perfect oval)
     spikes      edge     outline length / length of a rubber band around it (1 = no spikes)
@@ -232,7 +232,9 @@ def tables(groups, spread):
                      f"| {size[label]['shadow']:.0f}% | {np.nanmedian([r[4] for r in rows]):.1f} |")
     warps = [label for label, _ in groups[1:]]                  # without the "no warp" row
     most = [f"{k} {max(size[w][k] for w in warps):.0f}%" for k in ("shape", "spikes", "sharpness")]
-    lines += ["", f"Largest change of the other signs: {', '.join(most)}. "
+    lines += ["", "Percentage: size of the change compared with the normal difference between tumours. "
+              "Smaller is better, except motion. Close to \"no warp\": no clear change.", "",
+              f"Largest change of the other signs: {', '.join(most)}. "
               f"Taller/wider flips: at most {max(flips[w] for w in warps)} of {n}.", "",
               "**2. Direction of the change**", "",
               "| warp | height/width, benign | height/width, malignant | shadow, benign | shadow, malignant |",
@@ -322,7 +324,7 @@ def main():
                     for s, _, b, f, _, _, r in rows if np.isfinite(f[k] - b[k])), key=lambda t: t[0])
         records.append((k, *best[1:]))
     worst_pictures(os.path.join(out, "worst.png"), records)
-    print("\n" + "\n".join(lines) + "\nsaved in " + out)
+    print("Results are at " + out)
 
 
 if __name__ == "__main__":
