@@ -32,9 +32,21 @@ Similar measures in published papers (the formulas here are simplified, not copi
 
 Output in results/<name>/: signs.md (the table), signs.csv (every image), worst.png.
 
-"change" is compared with how much the sign differs between tumours: 10% means that the
-warp moves the sign by a tenth of the normal spread (the standard deviation over images).
-The row "no warp" only shifts the picture by half a pixel. It shows the error of the measure.
+How to read signs.md:
+
+    motion            how far the picture moves, in pixels
+    sign columns      size of the change (median over the images), as a percentage of how much
+                      the sign normally differs between tumours (the standard deviation over
+                      all tumour images). 10% = a tenth of the normal spread. Smaller is better.
+    shadow lean       0 is best, because real shadows run straight down
+    flips             tumours that change from taller-than-wide to wider-than-tall, or back. Best: 0
+    no warp (error)   the picture is only shifted by half a pixel: the error of the measure.
+                      A warp close to this row does not change the sign.
+    One direction     warps that move a sign the same way in at least 80% of the images, by 5%
+                      or more. This may be realistic: real pressure also flattens tissue.
+                      If one class changes more, the difference between the classes changes too.
+
+Compare warps at a similar motion, because a weaker warp changes every sign less.
 
 Limits: these numbers show whether a warp keeps the signs. They do not prove that a picture
 looks real, and there is no accepted limit for a change that is too big. Normal images have no
@@ -286,18 +298,7 @@ def main():
         flips = sum((b["tallness"] > 1) != (f["tallness"] > 1) for _, _, b, f, *_ in rows)
         lines.append(f"| {label} | {np.median([r[5] for r in rows]):.2f} | " + " | ".join(cells)
                      + f" | {np.nanmedian([r[4] for r in rows]):.1f} | {flips}/{n} |")
-    lines += ["", "Middle value (median) over the images, except the flips.", "",
-              "- **The percentages** are the size of the change, compared with how much the sign normally differs "
-              "between tumours. Smaller is better.",
-              "- **no warp:** the error of the measure. A warp close to this row does not change the sign.",
-              "- **shadow lean:** real shadows run straight down, so 0 is best.",
-              "- **flips:** tumours that change from taller-than-wide to wider-than-tall, or back. Should be 0.",
-              "- Compare warps at a similar motion, because a weaker warp changes every sign less.",
-              "- The table shows whether the signs are kept. It does not prove that a picture looks real.", "",
-              "**Changes in one direction.** The warp moves the sign the same way in at least 80% of the images, by 5% or "
-              "more. This may be realistic: real pressure also flattens tissue. Compare the two classes: a warp that "
-              "changes one class more than the other also changes the difference between them.", "",
-              *(one_way or ["- none"]), ""]
+    lines += ["", "**Changes in one direction**", "", *(one_way or ["- none"]), ""]
     with open(os.path.join(out, "signs.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines))
 
