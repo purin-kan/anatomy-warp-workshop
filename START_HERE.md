@@ -20,7 +20,7 @@ A working starter version of each warp is included. The task is to improve it an
 
 Each pair plans their own work. A short group check-in is held each day, please contact me if there are any issues or questions.
 
-`README.md` explains the code. The papers are listed in `READING.md`.
+`README.md` explains the code. The papers are listed in `READING.md`. The files to send are listed in `DELIVERABLES.md`. Optional extra tasks are in `EXTENSION.md`.
 
 ## Setup
 
