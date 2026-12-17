@@ -144,7 +144,7 @@ def draw(path, results, with_grid, show_all=False):
     first = results[0][1]
     pick = [next((i for i, r in enumerate(first) if r["image"]["class"] == c), None)
             for c in ("benign", "malignant", "normal")]
-    pick = list(range(min(len(first), 8))) if show_all else [i for i in pick if i is not None]
+    pick = list(range(len(first))) if show_all else [i for i in pick if i is not None]
     fig, ax = plt.subplots(len(pick), len(results) + 1, squeeze=False, layout="constrained",
                            figsize=(2.3 * (len(results) + 1), 2.5 * len(pick)))
     for j, i in enumerate(pick):

@@ -124,9 +124,18 @@ class GroupWarp(Term):
         t, p = COMBINATIONS[(start + ctx.variant) % len(COMBINATIONS)]
         return LEVELS["tumour"][t], LEVELS["probe"][p]
 
+    # def weight(self, ctx, Wf):                  # Wf, the random bumps, is not used
+    #     self.tumour, self.probe = self.strengths(ctx)
+    #     self.mask, self.donor = (ctx.mask, "") if ctx.mask.any() else borrowed_tumour(ctx)
+    #     if not self.tumour:
+    #         return np.ones_like(Wf)
+    #     effect = tumour_term.ring(distance_transform_edt(~self.mask))
+    #     return np.exp(gaussian_filter(-self.tumour * effect, 3.0)).T
+
     def weight(self, ctx, Wf):                  # Wf, the random bumps, is not used
         self.tumour, self.probe = self.strengths(ctx)
         self.mask, self.donor = (ctx.mask, "") if ctx.mask.any() else borrowed_tumour(ctx)
+        self.tumour *= tumour_term.size_scale(self.mask.mean())     # <- the only new line
         if not self.tumour:
             return np.ones_like(Wf)
         effect = tumour_term.ring(distance_transform_edt(~self.mask))

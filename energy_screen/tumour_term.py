@@ -49,3 +49,13 @@ def ring(distance):
 if __name__ == "__main__":
     from preview import preview_tumour
     preview_tumour()
+
+SMALL_SHARE = 0.01   # tumours this small keep the full strength
+BIG_SHARE = 0.24     # tumours this big get the weakest strength
+MIN_SCALE = 0.4      # strength multiplier for the biggest tumours
+
+
+def size_scale(share):
+    """share = fraction of the picture the tumour covers. Returns 1.0 for small, MIN_SCALE for big."""
+    t = np.clip((share - SMALL_SHARE) / (BIG_SHARE - SMALL_SHARE), 0.0, 1.0)
+    return 1.0 - (1.0 - MIN_SCALE) * t
