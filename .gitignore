@@ -1,5 +1,6 @@
 __pycache__/
-results/
+**/results/*
+!energy_screen/results/final_both/
 sets/
 .venv/
 venv/
