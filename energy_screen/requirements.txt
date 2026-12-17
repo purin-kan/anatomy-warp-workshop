@@ -3,3 +3,4 @@ scipy
 sympy
 pillow
 matplotlib
+opencv-python
