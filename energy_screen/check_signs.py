@@ -32,20 +32,25 @@ Similar measures in published papers (the formulas here are simplified, not copi
 
 Output in results/<name>/: signs.md (the table), signs.csv (every image), worst.png.
 
-How to read signs.md:
+How to read signs.md. A change is a percentage of how much the sign normally differs between
+tumours (the standard deviation over all tumour images): 10% = a tenth of the normal spread.
 
+  Table 1, size of the change (median over the images, direction ignored). Smaller is better.
     motion            how far the picture moves, in pixels
-    sign columns      size of the change (median over the images), as a percentage of how much
-                      the sign normally differs between tumours (the standard deviation over
-                      all tumour images). 10% = a tenth of the normal spread. Smaller is better.
+    height/width      the sign "tallness"
     shadow lean       0 is best, because real shadows run straight down
-    flips             tumours that change from taller-than-wide to wider-than-tall, or back. Best: 0
     no warp (error)   the picture is only shifted by half a pixel: the error of the measure.
                       A warp close to this row does not change the sign.
-    One direction     warps that move a sign the same way in at least 80% of the images, by 5%
-                      or more. This may be realistic: real pressure also flattens tissue.
-                      If one class changes more, the difference between the classes changes too.
+    line below        the largest value of the other signs, and the flips: tumours that change
+                      from taller-than-wide to wider-than-tall, or back
 
+  Table 2, direction of the change (median of each class).
+    height/width      minus = flatter, plus = taller
+    shadow            minus = darker, plus = lighter
+    bold              the two classes differ by 10 points or more, so the warp also changes
+                      the difference between benign and malignant
+
+A change in one direction may be realistic: real pressure also flattens tissue.
 Compare warps at a similar motion, because a weaker warp changes every sign less.
 
 Limits: these numbers show whether a warp keeps the signs. They do not prove that a picture
@@ -74,8 +79,6 @@ from engine import load_image, run_image, source_coords         # noqa: E402
 DATA = os.path.join(HERE, "data")
 LEVELS = ("low", "medium", "high")
 SIGNS = ("shape", "spikes", "sharpness", "tallness", "shadow")
-WORDS = {"shape": ("less oval", "more oval"), "spikes": ("spikier", "smoother"), "sharpness": ("sharper", "softer"),
-         "tallness": ("taller", "flatter"), "shadow": ("a lighter shadow", "a darker shadow")}     # (up, down)
 ABOVE_IS_CANCER = {"shape": 1, "spikes": 1, "sharpness": -1, "tallness": 1, "shadow": -1}
 
 
@@ -214,6 +217,36 @@ def jobs(which):
     return jobs("tumour") + jobs("probe") + [(f"both {v}", f"group:tumour={v},probe={v}") for v in LEVELS]
 
 
+def tables(groups, spread):
+    """The two tables of signs.md: size of the change, then direction in each class."""
+    n = len(groups[0][1])
+    change = {label: {k: 100 * np.array([f[k] - b[k] for _, _, b, f, *_ in rows]) / spread[k] for k in SIGNS}
+              for label, rows in groups}
+    size = {label: {k: np.nanmedian(np.abs(d[k])) for k in SIGNS} for label, d in change.items()}
+    lines = [f"# Do the warps keep the signs? {n} tumour images", "", "**1. Size of the change**", "",
+             "| warp | motion (px) | height/width | shadow | shadow lean (deg) |", "|---|---|---|---|---|"]
+    flips = {}
+    for label, rows in groups:
+        flips[label] = sum((b["tallness"] > 1) != (f["tallness"] > 1) for _, _, b, f, *_ in rows)
+        lines.append(f"| {label} | {np.median([r[5] for r in rows]):.2f} | {size[label]['tallness']:.0f}% "
+                     f"| {size[label]['shadow']:.0f}% | {np.nanmedian([r[4] for r in rows]):.1f} |")
+    warps = [label for label, _ in groups[1:]]                  # without the "no warp" row
+    most = [f"{k} {max(size[w][k] for w in warps):.0f}%" for k in ("shape", "spikes", "sharpness")]
+    lines += ["", f"Largest change of the other signs: {', '.join(most)}. "
+              f"Taller/wider flips: at most {max(flips[w] for w in warps)} of {n}.", "",
+              "**2. Direction of the change**", "",
+              "| warp | height/width, benign | height/width, malignant | shadow, benign | shadow, malignant |",
+              "|---|---|---|---|---|"]
+    for label, rows in groups:
+        cls, cells = np.array([r[1] for r in rows]), []
+        for k in ("tallness", "shadow"):
+            m = [np.nanmedian(change[label][k][cls == c]) if (cls == c).any() else np.nan for c in ("benign", "malignant")]
+            text = ["-" if np.isnan(v) else f"{round(v):+d}%" if round(v) else "0%" for v in m]
+            cells += [f"**{t}**" for t in text] if abs(m[0] - m[1]) >= 10 else text
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    return lines + ["", "Minus: flatter, or a darker shadow. Bold: the classes differ by 10 points or more.", ""]
+
+
 def worst_pictures(path, records):
     import matplotlib
     matplotlib.use("Agg")
@@ -279,26 +312,7 @@ def main():
             w.writerows([label, s, c, f"{d:.3f}", f"{lean:.3f}"] + [f"{v[k]:.4f}" for k in SIGNS for v in (b, f)]
                         for s, c, b, f, lean, d, _ in rows)
 
-    lines = [f"# Do the warps keep the signs? {n} tumour images", "",
-             "| warp | motion (px) | " + " | ".join(SIGNS) + " | shadow lean (deg) | taller/wider flips |",
-             "|---|---|" + "---|" * (len(SIGNS) + 2)]
-    one_way = []
-    for label, rows in groups:
-        cells = []
-        for k in SIGNS:
-            d = np.array([f[k] - b[k] for _, _, b, f, *_ in rows]) / spread[k]
-            d = d[np.isfinite(d)]
-            up = (d > 0).sum()
-            if np.median(np.abs(d)) >= 0.05 and max(up, len(d) - up) >= 0.8 * len(d):
-                by = {c: 100 * np.nanmedian([f[k] - b[k] for _, cc, b, f, *_ in rows if cc == c]) / spread[k]
-                      for c in ("benign", "malignant")}
-                one_way.append(f"- {label}: {WORDS[k][0 if up > len(d) / 2 else 1]} in {max(up, len(d) - up)} of {len(d)}"
-                               f" (benign {by['benign']:+.0f}%, malignant {by['malignant']:+.0f}%)")
-            cells.append(f"{100 * np.nanmedian(np.abs(d)):.0f}%")
-        flips = sum((b["tallness"] > 1) != (f["tallness"] > 1) for _, _, b, f, *_ in rows)
-        lines.append(f"| {label} | {np.median([r[5] for r in rows]):.2f} | " + " | ".join(cells)
-                     + f" | {np.nanmedian([r[4] for r in rows]):.1f} | {flips}/{n} |")
-    lines += ["", "**Changes in one direction**", "", *(one_way or ["- none"]), ""]
+    lines = tables(groups, spread)
     with open(os.path.join(out, "signs.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines))
 
